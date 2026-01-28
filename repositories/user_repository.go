@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"context"
 	"fmt"
 	"tbo_backend/objects"
 	"time"
@@ -10,8 +11,8 @@ import (
 
 // UserRepository defines the interface for user data access
 type UserRepository interface {
-	UpsertLoginOtp(mobile string, otp string) error
-	ValidateOtp(mobile string, otp string) (string, error)
+	UpsertLoginOtp(ctx context.Context, mobile string, otp string) error
+	ValidateOtp(ctx context.Context, mobile string, otp string) (string, error)
 }
 
 // ScyllaUserRepository implements UserRepository for ScyllaDB
@@ -25,12 +26,12 @@ func NewScyllaUserRepository(session *gocql.Session) UserRepository {
 	}
 }
 
-func (r *ScyllaUserRepository) UpsertLoginOtp(mobile string, otp string) error {
+func (r *ScyllaUserRepository) UpsertLoginOtp(ctx context.Context, mobile string, otp string) error {
 	// 1. SELECT: Check if user exists
 	var count int
 	checkQuery := `SELECT count(*) FROM ` + objects.UsersCollection + ` WHERE mobile_number = ? ALLOW FILTERING`
 
-	if err := r.session.Query(checkQuery, mobile).Scan(&count); err != nil {
+	if err := r.session.Query(checkQuery, mobile).WithContext(ctx).Scan(&count); err != nil {
 		return err
 	}
 
@@ -50,7 +51,7 @@ func (r *ScyllaUserRepository) UpsertLoginOtp(mobile string, otp string) error {
             ) VALUES (?, ?, '', true, false, ?, ?)`
 
 		fmt.Printf("User %s not found. Creating new record...\n", mobile)
-		if err := r.session.Query(insertQuery, mobile, otp, now, now).Exec(); err != nil {
+		if err := r.session.Query(insertQuery, mobile, otp, now, now).WithContext(ctx).Exec(); err != nil {
 			return err
 		}
 
@@ -63,7 +64,7 @@ func (r *ScyllaUserRepository) UpsertLoginOtp(mobile string, otp string) error {
             WHERE mobile_number = ?`
 
 		fmt.Printf("User %s found. Updating OTP...\n", mobile)
-		if err := r.session.Query(updateQuery, otp, now, mobile).Exec(); err != nil {
+		if err := r.session.Query(updateQuery, otp, now, mobile).WithContext(ctx).Exec(); err != nil {
 			return err
 		}
 	}
@@ -71,7 +72,7 @@ func (r *ScyllaUserRepository) UpsertLoginOtp(mobile string, otp string) error {
 	return nil
 }
 
-func (r *ScyllaUserRepository) ValidateOtp(mobile string, otp string) (string, error) {
+func (r *ScyllaUserRepository) ValidateOtp(ctx context.Context, mobile string, otp string) (string, error) {
 	var name string
 
 	// The Query
@@ -81,7 +82,7 @@ func (r *ScyllaUserRepository) ValidateOtp(mobile string, otp string) (string, e
         WHERE mobile_number = ? AND otp = ? 
         ALLOW FILTERING`
 
-	err := r.session.Query(query, mobile, otp).Scan(&name)
+	err := r.session.Query(query, mobile, otp).WithContext(ctx).Scan(&name)
 
 	if err != nil {
 		if err == gocql.ErrNotFound {
