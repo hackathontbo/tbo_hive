@@ -1,5 +1,6 @@
 package social
 
-func FetchChats() {
-	
+func FetchChats(userId *string, friendId *string, chatId *string) bool {
+
+	return true
 }

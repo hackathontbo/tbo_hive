@@ -36,6 +36,8 @@ func FetchChatList(c *fiber.Ctx) error {
 	// fetch chats of that user
 	status := social.FetchChats(&userId, &authObj.FriendID, &authObj.ChatID)
 
+	println(status)
+
 	return c.Status(fiber.StatusOK).JSON(objects.Response{
 		Status: false,
 		Msg:    objects.DefaultResp,
