@@ -1,6 +1,35 @@
 package validations
 
-import "tbo_backend/objects"
+import (
+	"tbo_backend/dtos"
+	"tbo_backend/objects"
+)
+
+func ValidateLoginRequest(req *dtos.LoginRequest) objects.Response {
+	mobileNumber := validateMobile(req.Mobile)
+	if !mobileNumber.Status {
+		return mobileNumber
+	}
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
+
+func ValidateVerifyOtpRequest(req *dtos.VerifyOtpRequest) objects.Response {
+	mobileNumber := validateMobile(req.Mobile)
+	if !mobileNumber.Status {
+		return mobileNumber
+	}
+	otp := validateOtp(req.Otp)
+	if !otp.Status {
+		return otp
+	}
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
 
 func ValidateUser(obj *objects.AuthReq) objects.Response {
 
