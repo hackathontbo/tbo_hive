@@ -1,5 +1,11 @@
 package objects
 
+import (
+	"sync"
+
+	"github.com/gofiber/contrib/websocket"
+)
+
 var ConfigObj = &Config{}
 
 type KafkaTopicsStruct struct {
@@ -38,3 +44,13 @@ type LocalPathStruct struct {
 	Videos        string `json:"videos"`
 	ProfilePhotos string `json:"profile_photos"`
 }
+
+// Connection Manager
+var (
+	// Map to track active clients: UserId -> WebSocket Connection
+	// We use String (UserId) as key so we can find the "Friend" easily.
+	ActiveConnections = make(map[string]*websocket.Conn)
+
+	// Mutex to protect the map
+	ConnsLock = sync.RWMutex{}
+)

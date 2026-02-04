@@ -26,6 +26,8 @@ func main() {
 	createtables.CreateUserTable()
 	createtables.CreateFollowTable()
 	createtables.BlockUserTable()
+	createtables.PostsTable()
+	createtables.CommentsOnPost()
 
 	// connect to http host fiber framework
 	applications.ConnectHttp()

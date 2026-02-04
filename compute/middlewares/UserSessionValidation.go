@@ -11,28 +11,31 @@ import (
 )
 
 func UserSessionValidation(c *fiber.Ctx) error {
-
-	// handling exception
 	defer utils.HandleHttpPanic(c)
 
+	var token string
+
+	// 1. Try getting token from Headers
 	headers := c.GetReqHeaders()
-	authorization, ok := headers["Authorization"]
-	if !ok {
+	if auth, ok := headers["Authorization"]; ok && len(auth) > 0 {
+		parts := strings.Split(auth[0], " ")
+		if len(parts) == 2 {
+			token = parts[1]
+		}
+	}
+
+	// 2. Fallback: Try getting token from Query Param (Required for Browser WebSockets)
+	if token == "" {
+		token = c.Query("token")
+	}
+
+	// 3. If still empty, return Unauthorized
+	if token == "" {
 		return c.Status(fiber.StatusUnauthorized).JSON(objects.Response{
 			Status: false,
 			Msg:    objects.InvalidAuthorization,
 		})
 	}
-
-	tokenString := strings.Split(authorization[0], " ")
-	if len(tokenString) != 2 {
-		return c.Status(fiber.StatusUnauthorized).JSON(objects.Response{
-			Status: false,
-			Msg:    objects.InvalidAuthorization,
-		})
-	}
-
-	token := tokenString[1]
 
 	userClaims := &objects.UserClaims{}
 	_, err := jwt.ParseWithClaims(token, userClaims, func(token *jwt.Token) (interface{}, error) {
@@ -51,7 +54,7 @@ func UserSessionValidation(c *fiber.Ctx) error {
 		})
 	}
 
-	c.Locals("userId", userClaims.Contact)
+	c.Locals("userId", userClaims.UserId)
 	c.Locals("name", userClaims.Name)
 
 	return c.Next()

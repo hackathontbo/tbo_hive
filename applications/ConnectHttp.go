@@ -1,12 +1,14 @@
 package applications
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/pprof"
 	"strings"
 	"sync"
 	"tbo_backend/clients"
+	"tbo_backend/compute"
 	"tbo_backend/compute/middlewares"
 	"tbo_backend/objects"
 	"tbo_backend/repositories"
@@ -141,28 +143,27 @@ func ConnectHttp() bool {
 	authG.Post("/block_user", social.BlockUser)
 	authG.Post("/unblock_user", social.UnBlockUser)
 	authG.Get("/fetch_blocked_user_list", social.FetchBlockedUserList)
-	// authG.Post("/comment_on_post", social.CommentOnPost)
+	authG.Post("/comment_on_post", social.CommentOnPost)
 	authG.Post("/deactivate_account", social.DeactivateAccount)
 	authG.Post("/delete_account", social.DeleteAccount)
 	authG.Post("/upload_image", social.UploadImage)
-	// authG.Post("/upload_video", social.UploadVideo)
+	authG.Post("/upload_video", social.UploadVideo)
 	// authG.Post("/share_post", social.SharePost)
 	// authG.Post("/report_post", social.ReportPost)
 	authG.Post("/follow", social.Follow)
 	authG.Post("/unfollow", social.UnFollow)
-	// authG.Get("/fetch_stories", social.FetchStories)
-	// authG.Get("/fetch_post", social.FetchPost)
-	// authG.Post("/fetch_people", social.FetchPeople)
-	// authG.Post("/fetch_chat_list", social.FetchChatList)
-	// authG.Get("/fetch_trips", trips.FetchTrips)
-	// authG.Get("/trip_information", trips.TripInformation)
+	authG.Get("/fetch_stories", social.FetchStories)
+	authG.Get("/fetch_post", social.FetchPost)
+	authG.Post("/fetch_people", social.FetchPeople)
+	authG.Post("/fetch_chat_list", social.FetchChatList)
+	// authG.Get("/fetch_ads", trips.FetchAds)
 	// authG.Get("/render360_image_tour", trips.Render360ImageTour)
 	// authG.Get("/render_vr_video", trips.RenderVrVideo)
 
 	// 1. Upgrade Middleware
-	// This ensures the request is actually a WebSocket upgrade request.
 	authG.Use("/ws", func(c *fiber.Ctx) error {
 		if websocket.IsWebSocketUpgrade(c) {
+			c.Locals("allowed", true)
 			return c.Next()
 		}
 		return fiber.ErrUpgradeRequired
@@ -170,38 +171,63 @@ func ConnectHttp() bool {
 
 	// 2. WebSocket Route
 	authG.Get("/ws", websocket.New(func(c *websocket.Conn) {
-		// --- CONNECT ---
-		// Add new client to the map safely
-		register.Lock()
-		socketClients[c] = client{}
-		register.Unlock()
+		// A. Authenticate and Register
+		// Fiber websocket middleware copies Locals from the HTTP request.
+		// We retrieved 'userId' in the UserSessionValidation middleware.
+		userIdInterface := c.Locals("userId")
 
-		fmt.Println("New client connected")
+		if userIdInterface == nil {
+			fmt.Println("WS: No UserId found in context, closing.")
+			err := c.Close()
+			if err != nil {
+				return
+			}
+			return
+		}
 
+		currentUserId := userIdInterface.(string)
+
+		// Register the connection
+		objects.ConnsLock.Lock()
+		objects.ActiveConnections[currentUserId] = c
+		objects.ConnsLock.Unlock()
+
+		fmt.Printf("User connected: %s\n", currentUserId)
+
+		// Cleanup on disconnect
 		defer func() {
-			// --- DISCONNECT ---
-			// Remove client from map when function exits
-			register.Lock()
-			delete(socketClients, c)
-			register.Unlock()
-			c.Close()
-			fmt.Println("Client disconnected")
+			objects.ConnsLock.Lock()
+			delete(objects.ActiveConnections, currentUserId)
+			objects.ConnsLock.Unlock()
+			err := c.Close()
+			if err != nil {
+				return
+			}
+			fmt.Printf("User disconnected: %s\n", currentUserId)
 		}()
 
-		// --- LISTENER LOOP ---
-		// Keep reading messages until connection breaks
+		// B. Listen Loop
 		for {
-			messageType, msg, err := c.ReadMessage()
+			// Read message
+			_, msgBytes, err := c.ReadMessage()
 			if err != nil {
-				// Error reading (client closed or network issue)
-				break
+				break // Connection error, exit loop
 			}
 
-			fmt.Printf("Received: %s", msg)
+			// Parse JSON
+			var inMsg objects.IncomingMessage
+			if err := json.Unmarshal(msgBytes, &inMsg); err != nil {
+				fmt.Printf("WS Error: Invalid JSON from %s\n", currentUserId)
+				continue
+			}
 
-			// --- BROADCAST ---
-			// Send the received message to ALL other connected clients
-			broadcast(messageType, msg)
+			// C. Route Message based on Type
+			switch inMsg.Type {
+			case "user_chats":
+				compute.HandleUserChat(currentUserId, inMsg.Payload)
+			default:
+				fmt.Printf("WS: Unknown message type '%s' from %s\n", inMsg.Type, currentUserId)
+			}
 		}
 	}))
 
@@ -214,23 +240,4 @@ func ConnectHttp() bool {
 	fmt.Println("Http/1.1 server started at: ", objects.ConfigObj.Http)
 
 	return true
-}
-
-func GetFiberApp() *fiber.App {
-	return app
-}
-
-// broadcast sends a message to all active clients safely
-func broadcast(messageType int, msg []byte) {
-	register.Lock()
-	defer register.Unlock()
-
-	for conn := range socketClients {
-		// Attempt to write the message
-		if err := conn.WriteMessage(messageType, msg); err != nil {
-			// If write fails, close and remove the bad connection
-			conn.Close()
-			delete(socketClients, conn)
-		}
-	}
 }

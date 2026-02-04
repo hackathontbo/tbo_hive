@@ -21,4 +21,11 @@ const (
 	UserUnBlockedSuccessfully       = "User unblocked successfully..."
 	AccountDeactivateSuccessfully   = "Account deactivated successfully..."
 	AccountDeleteSuccessfully       = "Account deleted successfully..."
+	ImageFileRequired               = "Please upload one or more files..."
+	UploadPostsSuccess              = "Posts shared successfully..."
+	PostIdEmpty                     = "Posts id cannot be empty..."
+	CommentEmpty                    = "Comment cannot be empty..."
+	CommentPostedSuccessfully       = "Comment posted successfully..."
+	FriendIdEmpty                   = "Friend id cannot be empty..."
+	ChatIdEmpty                     = "Chat id cannot be empty..."
 )

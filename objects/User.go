@@ -5,6 +5,7 @@ import (
 )
 
 type UserClaims struct {
+	UserId  string `json:"user_id"`
 	Contact string `json:"contact"`
 	Name    string `json:"name"`
 	jwt.RegisteredClaims
@@ -31,4 +32,16 @@ type BlockedUserDetails struct {
 type ResponseWithBlockedUserList struct {
 	Status bool                 `json:"status"`
 	Data   []BlockedUserDetails `json:"data"`
+}
+
+type StoryFeedResponse struct {
+	UserID string         `json:"userId"`
+	Name   string         `json:"name"`
+	DP     string         `json:"dp"`
+	Posts  []PostsElement `json:"posts"`
+}
+
+type PostsElement struct {
+	Media    string `json:"media"`
+	PostType string `json:"post_type"`
 }

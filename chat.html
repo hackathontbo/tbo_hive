@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title><!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>TBO Chat Tester</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .container { display: flex; gap: 20px; }
+        .box { border: 1px solid #ccc; padding: 20px; border-radius: 8px; flex: 1; }
+        .hidden { display: none; }
+        #logs { height: 300px; border: 1px solid #eee; overflow-y: scroll; padding: 10px; background: #f9f9f9; margin-bottom: 10px; }
+        .log-item { margin-bottom: 5px; padding: 5px; border-radius: 4px; }
+        .sent { background-color: #e3f2fd; text-align: right; }
+        .received { background-color: #e8f5e9; text-align: left; }
+        .sys { color: #888; font-size: 0.8em; text-align: center; }
+        label { display: block; margin-top: 10px; font-weight: bold; }
+        input { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; }
+        button { width: 100%; padding: 10px; margin-top: 15px; cursor: pointer; background-color: #4CAF50; color: white; border: none; font-size: 16px; }
+        button#disconnect { background-color: #f44336; }
+    </style>
+</head>
+<body>
+
+<h2>WebSocket Chat Tester</h2>
+
+<div id="connectionPanel" class="box">
+    <h3>1. Authentication</h3>
+    <label>Your JWT Token:</label>
+    <input type="text" id="jwtToken" placeholder="Paste your Bearer token here...">
+
+    <button onclick="connect()">Connect to WebSocket</button>
+</div>
+
+<div id="chatPanel" class="box hidden">
+    <h3>2. Chat</h3>
+    <div id="status" style="color: green; font-weight: bold; margin-bottom: 10px;">Connected</div>
+
+    <div id="logs"></div>
+
+    <label>Friend's User ID (Receiver):</label>
+    <input type="text" id="friendId" placeholder="e.g. 9876543210">
+
+    <label>Message:</label>
+    <input type="text" id="messageInput" placeholder="Type hello..." onkeypress="handleEnter(event)">
+
+    <button onclick="sendMessage()">Send Message</button>
+    <button id="disconnect" onclick="disconnect()">Disconnect</button>
+</div>
+
+<script>
+    let ws;
+
+    function connect() {
+        const token = document.getElementById('jwtToken').value.trim();
+        if (!token) return alert("Please enter a JWT Token");
+
+        // Connect using the Query Parameter "token" so the middleware can read it
+        // Assuming your server runs on localhost:3700
+        const url = `ws://localhost:3700/session/ws?token=${token}`;
+
+        ws = new WebSocket(url);
+
+        ws.onopen = function() {
+            document.getElementById('connectionPanel').classList.add('hidden');
+            document.getElementById('chatPanel').classList.remove('hidden');
+            log("System: Connected to server", "sys");
+        };
+
+        ws.onmessage = function(event) {
+            console.log("Raw received:", event.data);
+            try {
+                const data = JSON.parse(event.data);
+
+                // Handle "new_message" type we defined in Go
+                if (data.type === 'new_message') {
+                    const content = data.data;
+                    log(`From ${content.from_user_id}: ${content.message}`, "received");
+                } else {
+                    log(`Received: ${event.data}`, "received");
+                }
+            } catch (e) {
+                log(`Received (Raw): ${event.data}`, "received");
+            }
+        };
+
+        ws.onclose = function() {
+            alert("Disconnected from server");
+            document.getElementById('connectionPanel').classList.remove('hidden');
+            document.getElementById('chatPanel').classList.add('hidden');
+            log("System: Disconnected", "sys");
+        };
+
+        ws.onerror = function(err) {
+            console.error("WS Error", err);
+            log("System: Error occurred (check console)", "sys");
+        };
+    }
+
+    function sendMessage() {
+        const friendId = document.getElementById('friendId').value.trim();
+        const text = document.getElementById('messageInput').value.trim();
+
+        if (!ws || ws.readyState !== WebSocket.OPEN) return alert("Not connected");
+        if (!friendId) return alert("Enter a Friend ID");
+        if (!text) return alert("Enter a message");
+
+        // Match the JSON structure expected by your Go struct "IncomingMessage"
+        const payload = {
+            type: "user_chats",
+            payload: {
+                friend_id: friendId,
+                message: text
+            }
+        };
+
+        ws.send(JSON.stringify(payload));
+
+        // Log it locally so we can see what we sent
+        log(`To ${friendId}: ${text}`, "sent");
+        document.getElementById('messageInput').value = '';
+    }
+
+    function disconnect() {
+        if (ws) ws.close();
+    }
+
+    function log(msg, type) {
+        const logs = document.getElementById('logs');
+        const div = document.createElement('div');
+        div.textContent = msg;
+        div.className = "log-item " + type;
+        logs.appendChild(div);
+        logs.scrollTop = logs.scrollHeight;
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') sendMessage();
+    }
+</script>
+</body>
+</html></title>
+</head>
+<body>
+
+</body>
+</html>

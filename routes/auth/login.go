@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"tbo_backend/dtos"
 	"tbo_backend/objects"
 	"tbo_backend/services"
 	"tbo_backend/utils"
@@ -21,14 +20,15 @@ func NewAuthHandler(authService services.AuthService) *AuthHandler {
 }
 
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
+
 	// handling exception
 	defer utils.HandleHttpPanic(c)
 
-	// declare the request dto
-	req := new(dtos.LoginRequest)
+	// declare the auth object
+	authObj := objects.AuthReq{}
 
-	// Parse the JSON request body
-	if err := c.BodyParser(req); err != nil {
+	// Parse the JSON request body into the User struct
+	if err := c.BodyParser(&authObj); err != nil {
 		return c.Status(fiber.StatusOK).JSON(objects.Response{
 			Status: false,
 			Msg:    objects.DefaultResp,
@@ -36,14 +36,14 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	}
 
 	// validate the request
-	validate := validations.ValidateLoginRequest(req)
-	if !validate.Status {
-		return c.Status(fiber.StatusOK).JSON(validate)
+	validateUser := validations.ValidateUser(&authObj)
+	if !validateUser.Status {
+		return c.Status(fiber.StatusOK).JSON(validateUser)
 	}
 
 	// Use Service
-	resp, err := h.authService.Login(c.Context(), req)
-	if err != nil {
+	success, err := h.authService.Login(authObj.Mobile)
+	if err != nil || !success {
 		return c.Status(fiber.StatusOK).JSON(objects.Response{
 			Status: false,
 			Msg:    objects.DefaultResp,
@@ -51,18 +51,22 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	}
 
 	// return response
-	return c.Status(fiber.StatusOK).JSON(resp)
+	return c.Status(fiber.StatusOK).JSON(objects.Response{
+		Status: true,
+		Msg:    objects.OtpSentSuccessfully,
+	})
 }
 
 func (h *AuthHandler) ValidateOtp(c *fiber.Ctx) error {
+
 	// handling exception
 	defer utils.HandleHttpPanic(c)
 
-	// declare the request dto
-	req := new(dtos.VerifyOtpRequest)
+	// declare the auth object
+	authObj := objects.ValidateOtpReq{}
 
-	// Parse the JSON request body
-	if err := c.BodyParser(req); err != nil {
+	// Parse the JSON request body into the User struct
+	if err := c.BodyParser(&authObj); err != nil {
 		return c.Status(fiber.StatusOK).JSON(objects.Response{
 			Status: false,
 			Msg:    objects.DefaultResp,
@@ -70,14 +74,29 @@ func (h *AuthHandler) ValidateOtp(c *fiber.Ctx) error {
 	}
 
 	// validate the request
-	valid := validations.ValidateVerifyOtpRequest(req)
+	valid := validations.ValidateMobileVerify(&authObj)
 	if !valid.Status {
 		return c.Status(fiber.StatusOK).JSON(valid)
 	}
 
 	// Use Service
-	resp, err := h.authService.ValidateOtp(c.Context(), req)
+	name, userId, ok, err := h.authService.ValidateOtp(authObj.Mobile, authObj.Otp)
 	if err != nil {
+		return c.Status(fiber.StatusOK).JSON(objects.Response{
+			Status: false,
+			Msg:    objects.DefaultResp,
+		})
+	}
+	if !ok {
+		return c.Status(fiber.StatusOK).JSON(objects.Response{
+			Status: false,
+			Msg:    objects.InvalidOtp,
+		})
+	}
+
+	// generate token
+	token := utils.GenerateJWTToken(&userId, &name)
+	if token == "" {
 		return c.Status(fiber.StatusOK).JSON(objects.Response{
 			Status: false,
 			Msg:    objects.DefaultResp,
@@ -85,5 +104,8 @@ func (h *AuthHandler) ValidateOtp(c *fiber.Ctx) error {
 	}
 
 	// return response
-	return c.Status(fiber.StatusOK).JSON(resp)
+	return c.Status(fiber.StatusOK).JSON(objects.AuthResponse{
+		Status: true,
+		Token:  token,
+	})
 }

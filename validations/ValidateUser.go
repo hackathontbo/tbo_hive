@@ -1,35 +1,6 @@
 package validations
 
-import (
-	"tbo_backend/dtos"
-	"tbo_backend/objects"
-)
-
-func ValidateLoginRequest(req *dtos.LoginRequest) objects.Response {
-	mobileNumber := validateMobile(req.Mobile)
-	if !mobileNumber.Status {
-		return mobileNumber
-	}
-	return objects.Response{
-		Status: true,
-		Msg:    "",
-	}
-}
-
-func ValidateVerifyOtpRequest(req *dtos.VerifyOtpRequest) objects.Response {
-	mobileNumber := validateMobile(req.Mobile)
-	if !mobileNumber.Status {
-		return mobileNumber
-	}
-	otp := validateOtp(req.Otp)
-	if !otp.Status {
-		return otp
-	}
-	return objects.Response{
-		Status: true,
-		Msg:    "",
-	}
-}
+import "tbo_backend/objects"
 
 func ValidateUser(obj *objects.AuthReq) objects.Response {
 
@@ -172,6 +143,102 @@ func validateName(name string) objects.Response {
 		return objects.Response{
 			Status: false,
 			Msg:    objects.NameInvalid,
+		}
+	}
+
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
+
+func ValidateCommentPosts(obj *objects.CommentOnPostReq) objects.Response {
+
+	posts := validatePostId(obj.PostId)
+	if !posts.Status {
+		return posts
+	}
+
+	comment := validateComment(obj.Comment)
+	if !comment.Status {
+		return comment
+	}
+
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
+
+func validatePostId(postId string) objects.Response {
+
+	if postId == "" {
+		return objects.Response{
+			Status: false,
+			Msg:    objects.PostIdEmpty,
+		}
+	}
+
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
+
+func validateComment(comment string) objects.Response {
+
+	if comment == "" {
+		return objects.Response{
+			Status: false,
+			Msg:    objects.CommentEmpty,
+		}
+	}
+
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
+
+func ValidateChatList(obj *objects.FetchChatListReq) objects.Response {
+
+	posts := validateFriendID(obj.FriendID)
+	if !posts.Status {
+		return posts
+	}
+
+	comment := validateChatID(obj.ChatID)
+	if !comment.Status {
+		return comment
+	}
+
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
+
+func validateFriendID(friendID string) objects.Response {
+
+	if friendID == "" {
+		return objects.Response{
+			Status: false,
+			Msg:    objects.FriendIdEmpty,
+		}
+	}
+
+	return objects.Response{
+		Status: true,
+		Msg:    "",
+	}
+}
+
+func validateChatID(chatID string) objects.Response {
+
+	if chatID == "" {
+		return objects.Response{
+			Status: false,
+			Msg:    objects.ChatIdEmpty,
 		}
 	}
 
